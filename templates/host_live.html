@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Host Live</title>
+    <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #20003c, #6f1ab1);
+            color: white;
+            margin: 0;
+            padding: 24px;
+            text-align: center;
+        }
+
+        .shell {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 18px;
+            padding: 24px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+        }
+
+        button {
+            padding: 12px 18px;
+            margin: 8px 6px;
+            border: none;
+            border-radius: 10px;
+            background: #ff3355;
+            color: white;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #e6003c;
+        }
+
+        .secondary {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .secondary:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        li {
+            background: rgba(255, 255, 255, 0.14);
+            margin: 8px 0;
+            padding: 10px 12px;
+            border-radius: 10px;
+        }
+
+        .score-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .player-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .avatar-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.18);
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+
+        .status-pill {
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .selected {
+            background: rgba(28, 200, 138, 0.2);
+            border: 1px solid rgba(28, 200, 138, 0.35);
+        }
+
+        .not-selected {
+            background: rgba(255, 99, 132, 0.16);
+            border: 1px solid rgba(255, 99, 132, 0.35);
+        }
+
+        #hostTimer {
+            font-size: 28px;
+            margin: 12px 0;
+        }
+
+        #questionText {
+            font-size: 32px;
+            margin: 10px 0 18px;
+        }
+
+        .question-image {
+            max-width: 100%;
+            max-height: 260px;
+            border-radius: 16px;
+            margin: 12px auto 18px;
+            display: none;
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25);
+        }
+
+        .options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .option {
+            padding: 16px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        #statusText {
+            min-height: 24px;
+        }
+
+        .filter-wrap {
+            margin-bottom: 16px;
+            display: grid;
+            gap: 12px;
+        }
+
+        .filter-controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        select,
+        input[type="number"] {
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: none;
+            min-width: 160px;
+        }
+
+        @media (max-width: 850px) {
+            .shell {
+                grid-template-columns: 1fr;
+            }
+
+            .options {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="secondary" onclick="goBackToLobby()">Back to Lobby</button>
+    <h1>Host Control Room</h1>
+    <h2>PIN: {{ pin }}</h2>
+
+    <div class="shell">
+        <div class="card">
+            <h3 id="questionMeta">Waiting for the first question...</h3>
+            <div id="hostTimer"></div>
+            <img id="questionImage" class="question-image" alt="Question image">
+            <div id="questionText">Start the quiz when you are ready.</div>
+            <div id="optionGrid" class="options"></div>
+            <div id="statusText"></div>
+            <div>
+                <button id="nextBtn" onclick="nextStep()">Show Answer</button>
+                <button id="endBtn" onclick="endQuiz()">End Quiz</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div id="answerPanel" class="hidden">
+                <h3>Correct Answer</h3>
+                <p id="correctAnswer"></p>
+            </div>
+
+            <div id="scorePanel" class="hidden">
+                <h3>Scoreboard</h3>
+                <div id="filterWrap" class="filter-wrap hidden">
+                    <div class="filter-controls">
+                        <label for="leaderboardFilter">Show top players:</label>
+                        <select id="leaderboardFilter" onchange="renderLeaderboard()">
+                            <option value="all">All</option>
+                            <option value="1">Top 1</option>
+                            <option value="2">Top 2</option>
+                            <option value="3">Top 3</option>
+                            <option value="4">Top 4</option>
+                            <option value="5">Top 5</option>
+                            <option value="6">Top 6</option>
+                        </select>
+                    </div>
+                    <div class="filter-controls">
+                        <label for="passMark">Pass level score:</label>
+                        <input id="passMark" type="number" min="0" placeholder="Enter pass score" oninput="renderLeaderboard()">
+                    </div>
+                </div>
+                <ul id="scores"></ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const pin = "{{ pin }}";
+        let timerInterval;
+        let stage = "question";
+        let currentQuestionNumber = 1;
+        let totalQuestions = 1;
+        let latestScores = [];
+
+        socket.emit("host_join", { pin });
+
+        function goBackToLobby() {
+            window.location.href = "/host_room?pin=" + pin;
+        }
+
+        function setNextLabel() {
+            const button = document.getElementById("nextBtn");
+            const endButton = document.getElementById("endBtn");
+
+            button.disabled = false;
+            endButton.disabled = false;
+            endButton.classList.remove("hidden");
+
+            if (stage === "question") {
+                button.innerText = "Show Answer";
+            } else if (stage === "answer") {
+                button.innerText = "Show Scoreboard";
+            } else if (stage === "scoreboard") {
+                button.innerText = currentQuestionNumber >= totalQuestions ? "Finish Quiz" : "Next Question";
+            } else {
+                button.innerText = "Quiz Finished";
+                button.disabled = true;
+                endButton.classList.add("hidden");
+            }
+        }
+
+        function nextStep() {
+            socket.emit("next_question", { pin });
+        }
+
+        function endQuiz() {
+            socket.emit("end_quiz", { pin });
+        }
+
+        function renderQuestion(q) {
+            currentQuestionNumber = q.number;
+            totalQuestions = q.total;
+            stage = "question";
+            setNextLabel();
+            latestScores = [];
+
+            document.getElementById("questionMeta").innerText = "Question " + q.number + " of " + q.total;
+            const image = document.getElementById("questionImage");
+            if (q.image) {
+                image.src = q.image;
+                image.style.display = "block";
+            } else {
+                image.src = "";
+                image.style.display = "none";
+            }
+            document.getElementById("questionText").innerText = q.question;
+            document.getElementById("statusText").innerText = "Wait for the timer or move ahead when you are ready.";
+            document.getElementById("answerPanel").classList.add("hidden");
+            document.getElementById("scorePanel").classList.add("hidden");
+            document.getElementById("filterWrap").classList.add("hidden");
+
+            const grid = document.getElementById("optionGrid");
+            grid.innerHTML = "";
+            q.options.forEach((option, index) => {
+                const item = document.createElement("div");
+                item.className = "option";
+                item.innerText = (index + 1) + ". " + option;
+                grid.appendChild(item);
+            });
+        }
+
+        function renderLeaderboard() {
+            const list = document.getElementById("scores");
+            const filter = document.getElementById("leaderboardFilter").value;
+            const passMark = Number(document.getElementById("passMark").value || 0);
+            const filteredScores = filter === "all"
+                ? latestScores
+                : latestScores.slice(0, Number(filter));
+
+            list.innerHTML = "";
+
+            filteredScores.forEach((entry, index) => {
+                const passed = stage === "ended" ? entry.score >= passMark : null;
+                const badge = passed === null
+                    ? ""
+                    : "<span class=\"status-pill " + (passed ? "selected\">Selected" : "not-selected\">Not Selected") + "</span>";
+
+                const li = document.createElement("li");
+                li.innerHTML =
+                    "<div class=\"score-row\"><div class=\"player-chip\"><span class=\"avatar-badge\">" +
+                    (entry.avatar || "\u{1F3AE}") +
+                    "</span><span>" +
+                    (index + 1) +
+                    ". " +
+                    entry.name +
+                    "</span></div><div class=\"player-chip\"><strong>" +
+                    entry.score +
+                    "</strong>" +
+                    badge +
+                    "</div></div>";
+                list.appendChild(li);
+            });
+        }
+
+        socket.on("host_sync", (data) => {
+            stage = data.status === "lobby" ? "question" : data.status;
+            currentQuestionNumber = (data.current_q || 0) + 1;
+            totalQuestions = data.total_questions || 1;
+            setNextLabel();
+        });
+
+        socket.on("new_question", (q) => {
+            renderQuestion(q);
+        });
+
+        socket.on("start_timer", (timeLeft) => {
+            clearInterval(timerInterval);
+            let remaining = timeLeft;
+
+            document.getElementById("hostTimer").innerText = "Time left: " + remaining + "s";
+            timerInterval = setInterval(() => {
+                remaining -= 1;
+
+                if (remaining < 0) {
+                    clearInterval(timerInterval);
+                    document.getElementById("hostTimer").innerText = "Time is up. You can reveal the answer or move on.";
+                    return;
+                }
+
+                document.getElementById("hostTimer").innerText = "Time left: " + remaining + "s";
+            }, 1000);
+        });
+
+        socket.on("show_answer", (data) => {
+            stage = "answer";
+            setNextLabel();
+            clearInterval(timerInterval);
+            document.getElementById("hostTimer").innerText = "Question closed.";
+            document.getElementById("correctAnswer").innerText = data.answer;
+            document.getElementById("answerPanel").classList.remove("hidden");
+            document.getElementById("scorePanel").classList.add("hidden");
+            document.getElementById("statusText").innerText = "Correct answer revealed. Click again to show the scoreboard.";
+        });
+
+        socket.on("update_scores", (scores) => {
+            stage = "scoreboard";
+            setNextLabel();
+            latestScores = scores;
+            document.getElementById("scorePanel").classList.remove("hidden");
+            document.getElementById("filterWrap").classList.add("hidden");
+            document.getElementById("statusText").innerText = "Scoreboard is live. Click again to continue.";
+            renderLeaderboard();
+        });
+
+        socket.on("quiz_end", (scores) => {
+            stage = "ended";
+            setNextLabel();
+            latestScores = scores;
+            clearInterval(timerInterval);
+            document.getElementById("questionMeta").innerText = "Quiz Finished after Question " + currentQuestionNumber + " of " + totalQuestions;
+            document.getElementById("questionText").innerText = "The quiz is finished.";
+            document.getElementById("hostTimer").innerText = "";
+            document.getElementById("statusText").innerText = "Set a pass level score to mark selected players.";
+            document.getElementById("answerPanel").classList.add("hidden");
+            document.getElementById("scorePanel").classList.remove("hidden");
+            document.getElementById("filterWrap").classList.remove("hidden");
+            document.getElementById("questionImage").style.display = "none";
+            document.getElementById("questionImage").src = "";
+            document.getElementById("optionGrid").innerHTML = "";
+            renderLeaderboard();
+        });
+
+        socket.on("room_error", (data) => {
+            document.getElementById("statusText").innerText = data.message;
+        });
+    </script>
+</body>
+</html>

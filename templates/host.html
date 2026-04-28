@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Host Quiz</title>
+    <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #46178f, #7b2cbf);
+            color: white;
+            text-align: center;
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .panel {
+            width: min(520px, 92vw);
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 20px;
+            padding: 32px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+        }
+
+        button {
+            padding: 12px 18px;
+            margin: 8px;
+            border: none;
+            border-radius: 10px;
+            background: #ff3355;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #e6003c;
+        }
+
+        .ghost {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .ghost:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        #status {
+            min-height: 24px;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="panel">
+        <h1>Host a Live Quiz</h1>
+        <p>Create a new room, add questions, review joined players, then control the game live.</p>
+        <button onclick="createRoom()">Create Room</button>
+        <button class="ghost" onclick="openHistory()">View History</button>
+        <button class="ghost" onclick="goBack()">Back</button>
+        <div id="status"></div>
+    </div>
+
+    <script>
+        const socket = io();
+
+        function goBack() {
+            window.location.href = "/";
+        }
+
+        function openHistory() {
+            window.location.href = "/history";
+        }
+
+        function createRoom() {
+            document.getElementById("status").innerText = "Creating room...";
+            socket.emit("create_room");
+        }
+
+        socket.on("room_created", (data) => {
+            window.location.href = "/host_room?pin=" + data.pin;
+        });
+
+        socket.on("room_error", (data) => {
+            document.getElementById("status").innerText = data.message;
+        });
+    </script>
+</body>
+</html>

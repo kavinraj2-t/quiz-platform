@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Player</title>
+    <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #46178f, #7b2cbf);
+            color: white;
+            text-align: center;
+            margin: 0;
+            padding: 24px;
+        }
+
+        .card {
+            max-width: 760px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+        }
+
+        input {
+            padding: 12px;
+            margin: 6px;
+            width: min(260px, 90%);
+            border: none;
+            border-radius: 10px;
+        }
+
+        button {
+            padding: 12px 18px;
+            margin: 8px 6px;
+            background: #ff3355;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #e6003c;
+        }
+
+        .secondary {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .secondary:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        .options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .options button {
+            width: 100%;
+            margin: 0;
+        }
+
+        .avatar-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin: 18px auto;
+            max-width: 520px;
+        }
+
+        .avatar-choice {
+            border: 2px solid transparent;
+            border-radius: 14px;
+            padding: 12px 8px;
+            background: rgba(255, 255, 255, 0.12);
+            cursor: pointer;
+        }
+
+        .avatar-choice.selected {
+            border-color: #ffd166;
+            background: rgba(255, 209, 102, 0.2);
+        }
+
+        .avatar-icon {
+            display: block;
+            font-size: 34px;
+            margin-bottom: 6px;
+        }
+
+        .player-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            justify-content: flex-start;
+        }
+
+        .avatar-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.18);
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+
+        .score-card {
+            background: rgba(255, 255, 255, 0.16);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        li {
+            background: rgba(255, 255, 255, 0.14);
+            margin: 8px 0;
+            padding: 10px 12px;
+            border-radius: 10px;
+        }
+
+        #joinStatus {
+            min-height: 24px;
+        }
+
+        #questionMeta {
+            min-height: 24px;
+            color: rgba(255, 255, 255, 0.85);
+        }
+
+        .question-image {
+            max-width: 100%;
+            max-height: 260px;
+            border-radius: 16px;
+            margin: 12px auto 18px;
+            display: none;
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25);
+        }
+
+        @media (max-width: 700px) {
+            .avatar-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .options {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="secondary" onclick="goBack()">Back</button>
+    <h1>Join Quiz</h1>
+
+    <div class="card">
+        <div id="joinBox">
+            <input id="name" placeholder="Your Name">
+            <input id="pin" placeholder="PIN" value="{{ pin or '' }}">
+            <h3>Choose Your Animal Avatar</h3>
+            <div id="avatarGrid" class="avatar-grid"></div>
+            <br>
+            <button onclick="joinGame()">Join</button>
+        </div>
+
+        <h3 id="joinStatus"></h3>
+
+        <div id="lobbyArea">
+            <h3>Players Joined</h3>
+            <ul id="players"></ul>
+        </div>
+
+        <div class="box">
+            <h3 id="timer"></h3>
+            <p id="questionMeta">Waiting for question 1</p>
+            <img id="questionImage" class="question-image" alt="Question image">
+            <h2 id="question">Waiting for the host to start...</h2>
+            <div id="options" class="options"></div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const avatars = [
+            { id: "lion", icon: "\u{1F981}", label: "Lion" },
+            { id: "panda", icon: "\u{1F43C}", label: "Panda" },
+            { id: "fox", icon: "\u{1F98A}", label: "Fox" },
+            { id: "tiger", icon: "\u{1F42F}", label: "Tiger" },
+            { id: "bear", icon: "\u{1F43B}", label: "Bear" },
+            { id: "rabbit", icon: "\u{1F407}", label: "Rabbit" },
+            { id: "koala", icon: "\u{1F428}", label: "Koala" },
+            { id: "penguin", icon: "\u{1F427}", label: "Penguin" }
+        ];
+        let name = "";
+        let pin = "";
+        let selectedAvatar = avatars[0];
+        let answered = false;
+        let timerInterval;
+        let currentQuestionNumber = 1;
+        let totalQuestions = 1;
+
+        function renderAvatarPicker() {
+            const grid = document.getElementById("avatarGrid");
+            grid.innerHTML = "";
+
+            avatars.forEach((avatar) => {
+                const item = document.createElement("div");
+                item.className = "avatar-choice" + (avatar.id === selectedAvatar.id ? " selected" : "");
+                item.innerHTML = "<span class=\"avatar-icon\">" + avatar.icon + "</span><span>" + avatar.label + "</span>";
+                item.onclick = () => {
+                    selectedAvatar = avatar;
+                    renderAvatarPicker();
+                };
+                grid.appendChild(item);
+            });
+        }
+
+        function renderPlayerList(players) {
+            const list = document.getElementById("players");
+            list.innerHTML = "";
+
+            if (!players.length) {
+                const li = document.createElement("li");
+                li.innerText = "No players in the lobby yet.";
+                list.appendChild(li);
+                return;
+            }
+
+            players.forEach((player) => {
+                const li = document.createElement("li");
+                li.innerHTML =
+                    "<div class=\"player-chip\"><span class=\"avatar-badge\">" +
+                    (player.avatar || "\u{1F43E}") +
+                    "</span><span>" +
+                    player.name +
+                    "</span></div>";
+                list.appendChild(li);
+            });
+        }
+
+        function renderScores(scores, title) {
+            const div = document.getElementById("options");
+            div.innerHTML = "<h3 style=\"grid-column:1 / -1;\">" + title + "</h3>";
+
+            scores.forEach((entry) => {
+                const item = document.createElement("div");
+                item.className = "score-card";
+                item.innerHTML =
+                    "<div class=\"player-chip\"><span class=\"avatar-badge\">" +
+                    (entry.avatar || "\u{1F3AE}") +
+                    "</span><span>" +
+                    entry.name +
+                    "</span></div><strong>" +
+                    entry.score +
+                    "</strong>";
+                div.appendChild(item);
+            });
+        }
+
+        renderAvatarPicker();
+
+        function goBack() {
+            window.location.href = "/";
+        }
+
+        function joinGame() {
+            name = document.getElementById("name").value.trim();
+            pin = document.getElementById("pin").value.trim();
+
+            if (!name || !pin) {
+                document.getElementById("joinStatus").innerText = "Enter both your name and the PIN.";
+                return;
+            }
+
+            socket.emit("join_room", { name, pin, avatar: selectedAvatar.icon });
+        }
+
+        socket.on("joined_success", (data) => {
+            name = data.name;
+            pin = data.pin;
+            document.getElementById("joinBox").style.display = "none";
+            document.getElementById("joinStatus").innerText = "Joined successfully. Waiting for the host...";
+        });
+
+        socket.on("join_error", (data) => {
+            document.getElementById("joinStatus").innerText = data.message;
+        });
+
+        socket.on("update_players", (players) => {
+            renderPlayerList(players);
+        });
+
+        socket.on("new_question", (q) => {
+            answered = false;
+            currentQuestionNumber = q.number;
+            totalQuestions = q.total;
+            document.getElementById("joinStatus").innerText = "";
+            document.getElementById("questionMeta").innerText = "Question " + q.number + " of " + q.total;
+            const image = document.getElementById("questionImage");
+            if (q.image) {
+                image.src = q.image;
+                image.style.display = "block";
+            } else {
+                image.src = "";
+                image.style.display = "none";
+            }
+            document.getElementById("question").innerText = q.question;
+
+            const div = document.getElementById("options");
+            div.innerHTML = "";
+
+            q.options.forEach((opt) => {
+                const btn = document.createElement("button");
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    if (answered) {
+                        return;
+                    }
+
+                    answered = true;
+                    socket.emit("submit_answer", { name, pin, answer: opt });
+                    document.getElementById("question").innerText = "Answer locked in: " + opt;
+                    document.getElementById("timer").innerText = "Waiting for the host to reveal the answer...";
+                    div.innerHTML = "";
+                };
+                div.appendChild(btn);
+            });
+        });
+
+        socket.on("start_timer", (timeLeft) => {
+            answered = false;
+            clearInterval(timerInterval);
+            let remaining = timeLeft;
+            document.getElementById("timer").innerText = "Time left: " + remaining + "s";
+
+            timerInterval = setInterval(() => {
+                remaining -= 1;
+
+                if (remaining < 0) {
+                    clearInterval(timerInterval);
+                    document.getElementById("timer").innerText = "Time is up. Waiting for the host...";
+                    return;
+                }
+
+                document.getElementById("timer").innerText = "Time left: " + remaining + "s";
+            }, 1000);
+        });
+
+        socket.on("show_answer", (data) => {
+            clearInterval(timerInterval);
+            document.getElementById("timer").innerText = "Answer revealed for question " + currentQuestionNumber + " of " + totalQuestions;
+            document.getElementById("question").innerText = "Correct answer: " + data.answer;
+            document.getElementById("options").innerHTML = "";
+        });
+
+        socket.on("update_scores", (scores) => {
+            renderScores(scores, "Scoreboard after question " + currentQuestionNumber);
+            document.getElementById("timer").innerText = "Scoreboard updated";
+        });
+
+        socket.on("quiz_end", (scores) => {
+            clearInterval(timerInterval);
+            document.getElementById("joinStatus").innerText = "";
+            document.getElementById("questionMeta").innerText = "Quiz finished at question " + currentQuestionNumber + " of " + totalQuestions;
+            document.getElementById("timer").innerText = "Quiz complete";
+            document.getElementById("question").innerText = "Final Scores";
+            document.getElementById("questionImage").style.display = "none";
+            document.getElementById("questionImage").src = "";
+
+            renderScores(scores, "Final Scores");
+        });
+    </script>
+</body>
+</html>

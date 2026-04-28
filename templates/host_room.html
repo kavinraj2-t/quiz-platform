@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Host Room</title>
+    <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #46178f, #7b2cbf);
+            color: white;
+            text-align: center;
+            margin: 0;
+            padding: 24px;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 24px;
+            max-width: 1100px;
+            margin: 0 auto;
+            align-items: start;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+        }
+
+        input {
+            width: calc(100% - 24px);
+            padding: 12px;
+            margin: 8px 0;
+            border: none;
+            border-radius: 10px;
+        }
+
+        input[type="file"] {
+            background: rgba(255, 255, 255, 0.12);
+            color: white;
+        }
+
+        button {
+            padding: 12px 18px;
+            margin: 8px 6px;
+            border: none;
+            border-radius: 10px;
+            background: #ff3355;
+            color: white;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #e6003c;
+        }
+
+        .secondary {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .secondary:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 16px 0 0;
+        }
+
+        li {
+            background: rgba(255, 255, 255, 0.14);
+            margin: 8px 0;
+            padding: 10px 12px;
+            border-radius: 10px;
+        }
+
+        .player-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            justify-content: flex-start;
+        }
+
+        .avatar-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.18);
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+
+        .meta {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 220px;
+            border-radius: 14px;
+            margin-top: 10px;
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.22);
+        }
+
+        .share-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .share-link {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            word-break: break-all;
+        }
+
+        #status {
+            min-height: 24px;
+        }
+
+        @media (max-width: 850px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            .share-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="secondary" onclick="goBack()">Back</button>
+    <h1>Quiz Lobby</h1>
+    <h2>PIN: {{ pin }}</h2>
+
+    <div class="layout">
+        <div class="card">
+            <h3>Add Question</h3>
+            <input id="question" placeholder="Question">
+            <input id="opt1" placeholder="Option 1">
+            <input id="opt2" placeholder="Option 2">
+            <input id="opt3" placeholder="Option 3">
+            <input id="opt4" placeholder="Option 4">
+            <input id="questionImage" type="file" accept="image/*">
+            <img id="imagePreview" class="preview-image" alt="Question image preview" style="display:none;">
+
+            <p>Select correct answer:</p>
+            <label><input type="radio" name="correct" value="0"> Option 1</label><br>
+            <label><input type="radio" name="correct" value="1"> Option 2</label><br>
+            <label><input type="radio" name="correct" value="2"> Option 3</label><br>
+            <label><input type="radio" name="correct" value="3"> Option 4</label>
+
+            <input id="timer" type="number" min="5" placeholder="Timer (seconds)">
+
+            <div>
+                <button onclick="addQuestion()">Add Question</button>
+                <button class="secondary" onclick="startQuiz()">Start Quiz</button>
+            </div>
+
+            <div class="meta">
+                <p id="qcount">Questions Added: 0</p>
+                <p id="status"></p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Players Joined</h3>
+            <p id="playerCount">Players Joined: 0</p>
+            <ul id="players"></ul>
+
+            <h3>Share Invite</h3>
+            <p>Send the room PIN or direct join link to your friends.</p>
+            <div class="share-grid">
+                <button class="secondary" onclick="shareWhatsApp()">WhatsApp</button>
+                <button class="secondary" onclick="shareTelegram()">Telegram</button>
+                <button class="secondary" onclick="shareMessenger()">Messenger</button>
+                <button class="secondary" onclick="shareEmail()">Email</button>
+                <button class="secondary" onclick="shareInstagram()">Instagram</button>
+                <button class="secondary" onclick="copyInvite()">Copy Link</button>
+            </div>
+            <div id="shareLink" class="share-link"></div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const pin = "{{ pin }}";
+        let questionCount = 0;
+        let selectedQuestionImage = "";
+
+        function getInviteText() {
+            const joinUrl = window.location.origin + "/player?pin=" + pin;
+            return {
+                url: joinUrl,
+                text: "Join my FunQuiz room. PIN: " + pin + " Link: " + joinUrl
+            };
+        }
+
+        socket.emit("host_join", { pin });
+        document.getElementById("shareLink").innerText = getInviteText().url;
+        document.getElementById("questionImage").addEventListener("change", handleImageUpload);
+
+        function goBack() {
+            window.location.href = "/host";
+        }
+
+        function addQuestion() {
+            const q = document.getElementById("question").value.trim();
+            const o1 = document.getElementById("opt1").value.trim();
+            const o2 = document.getElementById("opt2").value.trim();
+            const o3 = document.getElementById("opt3").value.trim();
+            const o4 = document.getElementById("opt4").value.trim();
+            const t = document.getElementById("timer").value.trim();
+            const selected = document.querySelector('input[name="correct"]:checked');
+
+            if (!selected || !q || !o1 || !o2 || !o3 || !o4 || !t) {
+                document.getElementById("status").innerText = "Fill all fields before adding a question.";
+                return;
+            }
+
+            socket.emit("add_question", {
+                pin,
+                question: q,
+                options: [o1, o2, o3, o4],
+                answer: selected.value,
+                image: selectedQuestionImage,
+                timer: t
+            });
+
+            document.getElementById("status").innerText = "Question added to the room.";
+            document.getElementById("question").value = "";
+            document.getElementById("opt1").value = "";
+            document.getElementById("opt2").value = "";
+            document.getElementById("opt3").value = "";
+            document.getElementById("opt4").value = "";
+            document.getElementById("timer").value = "";
+            document.getElementById("questionImage").value = "";
+            document.getElementById("imagePreview").style.display = "none";
+            document.getElementById("imagePreview").src = "";
+            selectedQuestionImage = "";
+            document.querySelectorAll('input[name="correct"]').forEach((radio) => {
+                radio.checked = false;
+            });
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+
+            if (!file) {
+                selectedQuestionImage = "";
+                document.getElementById("imagePreview").style.display = "none";
+                document.getElementById("imagePreview").src = "";
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                selectedQuestionImage = reader.result;
+                const preview = document.getElementById("imagePreview");
+                preview.src = selectedQuestionImage;
+                preview.style.display = "block";
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function startQuiz() {
+            if (questionCount === 0) {
+                document.getElementById("status").innerText = "Add at least one question before starting.";
+                return;
+            }
+
+            socket.emit("start_quiz", { pin });
+        }
+
+        function shareWhatsApp() {
+            const invite = getInviteText();
+            window.open("https://wa.me/?text=" + encodeURIComponent(invite.text), "_blank");
+        }
+
+        function shareTelegram() {
+            const invite = getInviteText();
+            window.open(
+                "https://t.me/share/url?url=" + encodeURIComponent(invite.url) + "&text=" + encodeURIComponent("Join my FunQuiz room. PIN: " + pin),
+                "_blank"
+            );
+        }
+
+        function shareMessenger() {
+            const invite = getInviteText();
+            window.open("https://www.facebook.com/dialog/send?link=" + encodeURIComponent(invite.url) + "&app_id=291494419107518&redirect_uri=" + encodeURIComponent(invite.url), "_blank");
+        }
+
+        function shareEmail() {
+            const invite = getInviteText();
+            window.location.href = "mailto:?subject=" + encodeURIComponent("Join my FunQuiz room") + "&body=" + encodeURIComponent(invite.text);
+        }
+
+        function shareInstagram() {
+            const invite = getInviteText();
+            navigator.clipboard.writeText(invite.text).then(() => {
+                document.getElementById("status").innerText = "Invite copied. Instagram opened so you can paste it into a DM.";
+                window.open("https://www.instagram.com/direct/inbox/", "_blank");
+            }).catch(() => {
+                document.getElementById("status").innerText = "Copy failed, but you can still use the join link below.";
+            });
+        }
+
+        function copyInvite() {
+            const invite = getInviteText();
+            navigator.clipboard.writeText(invite.text).then(() => {
+                document.getElementById("status").innerText = "Invite copied to clipboard.";
+            }).catch(() => {
+                document.getElementById("status").innerText = "Could not copy automatically. Use the link shown in the share panel.";
+            });
+        }
+
+        socket.on("update_players", (players) => {
+            const list = document.getElementById("players");
+            list.innerHTML = "";
+
+            document.getElementById("playerCount").innerText = "Players Joined: " + players.length;
+
+            if (!players.length) {
+                const li = document.createElement("li");
+                li.innerText = "No players yet. Share the PIN to start the lobby.";
+                list.appendChild(li);
+                return;
+            }
+
+            players.forEach((player) => {
+                const li = document.createElement("li");
+                li.innerHTML =
+                    "<div class=\"player-chip\"><span class=\"avatar-badge\">" +
+                    (player.avatar || "🎮") +
+                    "</span><span>" +
+                    player.name +
+                    "</span></div>";
+                list.appendChild(li);
+            });
+        });
+
+        socket.on("question_count_updated", (data) => {
+            questionCount = data.count;
+            document.getElementById("qcount").innerText = "Questions Added: " + questionCount;
+        });
+
+        socket.on("quiz_started", () => {
+            window.location.href = "/host_live?pin=" + pin;
+        });
+
+        socket.on("room_error", (data) => {
+            document.getElementById("status").innerText = data.message;
+        });
+    </script>
+</body>
+</html>

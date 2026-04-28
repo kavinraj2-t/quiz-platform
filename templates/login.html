@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Quiz Login</title>
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: Arial, sans-serif;
+            background: radial-gradient(circle at top, #7b2cbf, #3c096c 55%, #240046);
+            color: white;
+            padding: 24px;
+        }
+
+        .auth-shell {
+            width: min(980px, 100%);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 22px;
+            padding: 28px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+        }
+
+        h1, h2, p {
+            margin-top: 0;
+        }
+
+        .hero {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            text-align: left;
+        }
+
+        .pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .pill {
+            padding: 10px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14);
+            font-size: 14px;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 14px;
+            border: none;
+            border-radius: 12px;
+            box-sizing: border-box;
+        }
+
+        button, .oauth-btn {
+            width: 100%;
+            padding: 12px 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            text-decoration: none;
+            color: white;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+        }
+
+        .primary {
+            background: #ff3355;
+        }
+
+        .primary:hover {
+            background: #e6003c;
+        }
+
+        .secondary {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .secondary:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        .google {
+            background: #ea4335;
+        }
+
+        .microsoft {
+            background: #0078d4;
+        }
+
+        .message-list {
+            margin: 0 0 18px;
+            padding: 0;
+            list-style: none;
+        }
+
+        .message-list li {
+            background: rgba(255, 209, 102, 0.18);
+            border: 1px solid rgba(255, 209, 102, 0.35);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+        }
+
+        .stack {
+            display: grid;
+            gap: 16px;
+        }
+
+        small {
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        @media (max-width: 860px) {
+            .auth-shell {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-shell">
+        <div class="card hero">
+            <h1>Welcome Back to FunQuiz</h1>
+            <p>Sign in fast with Google or Microsoft, or create an account with email verification before setting your password.</p>
+            <div class="pill-row">
+                <span class="pill">Live host controls</span>
+                <span class="pill">Player avatars</span>
+                <span class="pill">Shareable quiz invites</span>
+            </div>
+        </div>
+
+        <div class="stack">
+            <div class="card">
+                <h2>Sign In</h2>
+
+                {% with messages = get_flashed_messages() %}
+                    {% if messages %}
+                        <ul class="message-list">
+                            {% for message in messages %}
+                                <li>{{ message }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                {% endwith %}
+
+                {% if google_enabled %}
+                <a class="oauth-btn google" href="/login/google">Continue with Google</a>
+                {% else %}
+                <button class="secondary" type="button" disabled>Google login needs app keys</button>
+                {% endif %}
+                {% if microsoft_enabled %}
+                <a class="oauth-btn microsoft" href="/login/azure">Continue with Microsoft</a>
+                {% else %}
+                <button class="secondary" type="button" disabled>Microsoft login needs app keys</button>
+                {% endif %}
+
+                <form method="POST" action="/login">
+                    <input name="username" type="email" placeholder="Email address" required>
+                    <input name="password" type="password" placeholder="Password" required>
+                    <button class="primary" type="submit">Sign In with Email</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>Sign Up</h2>
+                <small>Step 1: send a code to your email. Step 2: enter the code and choose a password.</small>
+
+                <form method="POST" action="/send_signup_code">
+                    <input name="email" type="email" placeholder="Email address" required>
+                    <button class="secondary" type="submit">Send Verification Code</button>
+                </form>
+
+                <form method="POST" action="/register">
+                    <input name="username" type="email" placeholder="Same email address" required>
+                    <input name="code" placeholder="6-digit verification code" maxlength="6" required>
+                    <input name="password" type="password" placeholder="Create password" required>
+                    <button class="primary" type="submit">Create Account</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

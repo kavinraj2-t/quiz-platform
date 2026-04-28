@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Host History</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #2b1055, #7597de);
+            color: white;
+            margin: 0;
+            padding: 24px;
+        }
+
+        .page {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin: 24px 0;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 18px;
+            padding: 22px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
+        }
+
+        .history-list {
+            display: grid;
+            gap: 18px;
+        }
+
+        .room-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .pill-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 14px 0;
+        }
+
+        .pill {
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            font-size: 14px;
+        }
+
+        .mini-list {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .mini-box {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            padding: 14px;
+        }
+
+        .winner {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        a, button {
+            text-decoration: none;
+        }
+
+        button {
+            padding: 10px 14px;
+            border: none;
+            border-radius: 10px;
+            background: #ff3355;
+            color: white;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #e6003c;
+        }
+
+        .secondary {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .secondary:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        .muted {
+            color: rgba(255, 255, 255, 0.78);
+        }
+
+        @media (max-width: 900px) {
+            .summary-grid,
+            .mini-list {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <div class="room-head">
+            <div>
+                <h1>Host History</h1>
+                <p class="muted">Track every room you created, review winners, and reopen each quiz's question set any time.</p>
+            </div>
+            <div class="actions">
+                {% if rooms %}
+                <form method="POST" action="/history/clear" onsubmit="return confirm('Delete all history for your account?');">
+                    <button type="submit">Clear History</button>
+                </form>
+                {% endif %}
+                <a href="/host"><button class="secondary">Back to Host</button></a>
+            </div>
+        </div>
+
+        <div class="summary-grid">
+            <div class="card">
+                <h3>Total Rooms</h3>
+                <p class="winner">{{ total_games }}</p>
+            </div>
+            <div class="card">
+                <h3>Completed Games</h3>
+                <p class="winner">{{ completed_games }}</p>
+            </div>
+            <div class="card">
+                <h3>Questions Hosted</h3>
+                <p class="winner">{{ total_questions }}</p>
+            </div>
+        </div>
+
+        {% if rooms %}
+        <div class="history-list">
+            {% for room in rooms %}
+            <div class="card">
+                <div class="room-head">
+                    <div>
+                        <h2>Room {{ room.pin }}</h2>
+                        <p class="muted">Created {{ room.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+                    </div>
+                    <div class="actions">
+                        <a href="/room/{{ room.pin }}"><button>View Full Details</button></a>
+                        <form method="POST" action="/history/delete/{{ room.pin }}" onsubmit="return confirm('Delete this room history?');">
+                            <button type="submit" class="secondary">Delete History</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="pill-row">
+                    <span class="pill">Status: {{ room.get('status', 'lobby')|title }}</span>
+                    <span class="pill">Players: {{ room.get('player_count', room.get('players', [])|length) }}</span>
+                    <span class="pill">Questions: {{ room.get('question_count', room.get('questions', [])|length) }}</span>
+                </div>
+
+                <div class="mini-list">
+                    <div class="mini-box">
+                        <h4>Winner</h4>
+                        {% if room.get('winner') %}
+                        <p class="winner">{{ (room.winner.avatar or '&#127918;')|safe }} {{ room.winner.name }}</p>
+                        <p>{{ room.winner.score }} points</p>
+                        {% else %}
+                        <p class="muted">No winner yet</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="mini-box">
+                        <h4>Top Players</h4>
+                        {% if room.get('scores') %}
+                            {% for score in room.scores[:3] %}
+                                <p>{{ (score.avatar or '&#127918;')|safe }} {{ score.name }} - {{ score.score }}</p>
+                            {% endfor %}
+                        {% else %}
+                            <p class="muted">No scores recorded</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="mini-box">
+                        <h4>Players Joined</h4>
+                        {% if room.get('players') %}
+                            {% for player in room.players[:4] %}
+                                <p>{{ (player.avatar or '&#128062;')|safe }} {{ player.name }}</p>
+                            {% endfor %}
+                        {% else %}
+                            <p class="muted">Nobody joined this room</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="card">
+            <h2>No history yet</h2>
+            <p class="muted">Once you host games, your room summaries, winners, and question sets will appear here.</p>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>

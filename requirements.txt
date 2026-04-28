@@ -1,0 +1,7 @@
+flask
+flask-socketio
+eventlet
+pymongo
+werkzeug
+flask-dance
+python-dotenv

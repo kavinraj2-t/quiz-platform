@@ -1,0 +1,75 @@
+body {
+    font-family: 'Segoe UI', sans-serif;
+    margin: 0;
+    background: linear-gradient(135deg, #46178f, #7b2cbf);
+    color: white;
+    text-align: center;
+}
+
+.container {
+    width: 350px;
+    margin: 80px auto;
+    background: white;
+    color: black;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0px 8px 20px rgba(0,0,0,0.3);
+}
+
+h1, h2 {
+    margin-bottom: 15px;
+}
+
+input {
+    width: 90%;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+}
+
+button {
+    padding: 10px 15px;
+    margin: 8px;
+    border: none;
+    border-radius: 6px;
+    background: #ff3355;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #e6003c;
+}
+
+.link-btn {
+    background: #00c2ff;
+}
+
+.link-btn:hover {
+    background: #0099cc;
+}
+
+.quiz-box {
+    margin: 30px auto;
+    width: 80%;
+}
+
+.option-btn {
+    display: block;
+    width: 60%;
+    margin: 10px auto;
+    padding: 12px;
+    font-size: 16px;
+    border-radius: 8px;
+}
+
+.timer {
+    font-size: 22px;
+    margin: 10px;
+}
+
+.scoreboard {
+    margin-top: 20px;
+}
